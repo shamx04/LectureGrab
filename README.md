@@ -31,3 +31,7 @@ Files you already downloaded are hidden next time. If the browser asks where to 
 - `scan.js` reads Classroom's pages. If Google changes the site, fix it here.
 - `links.js` turns links into download addresses.
 - `app.js` is the page: scanning, list and downloads. `background.js` opens it.
+
+## License
+
+[MIT](LICENSE)
