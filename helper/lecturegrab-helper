@@ -1,0 +1,70 @@
+#!/usr/bin/python3 -I
+"""Shows the system's folder picker for LectureGrab in Firefox, and moves its finished downloads there.
+
+Firefox starts this for one message (length, then JSON) and only for the LectureGrab extension.
+"""
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+
+
+def pick(start):
+    start = os.path.join(start if os.path.isdir(start) else os.path.expanduser("~"), "")
+    title = "Save lectures in"
+    for command in (
+        ["zenity", "--file-selection", "--directory", f"--title={title}", f"--filename={start}"],
+        ["kdialog", "--title", title, "--getexistingdirectory", start],
+    ):
+        if shutil.which(command[0]):
+            return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.rstrip("\n")
+    raise RuntimeError("Install zenity or kdialog to choose folders")
+
+
+def move(source, folder):
+    # Only ever touch what the extension just saved in its own folder.
+    parent = os.path.dirname(source)
+    if os.path.basename(parent) != "LectureGrab" or os.path.islink(source) or not os.path.isfile(source):
+        raise RuntimeError("Not a LectureGrab download")
+    if not os.path.isdir(folder):
+        raise RuntimeError("The folder is gone. Choose it again")
+    stem, ext = os.path.splitext(os.path.basename(source))
+    n = 0
+    while True:
+        target = os.path.join(folder, f"{stem} ({n}){ext}" if n else stem + ext)
+        try:
+            os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))  # claim the name
+            break
+        except FileExistsError:
+            n += 1
+    try:
+        shutil.move(source, target)
+    except BaseException:
+        os.unlink(target)
+        raise
+    try:
+        os.rmdir(parent)
+    except OSError:
+        pass  # other downloads are still in it
+    return target
+
+
+def main():
+    size = struct.unpack("=I", sys.stdin.buffer.read(4))[0]
+    message = json.loads(sys.stdin.buffer.read(size))
+    try:
+        if "pick" in message:
+            answer = {"path": pick(message["pick"])}
+        elif "move" in message:
+            answer = {"path": move(message["move"], message["to"])}
+        else:
+            answer = {"ok": True}
+    except Exception as error:
+        answer = {"error": str(error)}
+    data = json.dumps(answer).encode()
+    sys.stdout.buffer.write(struct.pack("=I", len(data)) + data)
+
+
+main()

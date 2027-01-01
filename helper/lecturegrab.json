@@ -1,0 +1,7 @@
+{
+  "name": "lecturegrab",
+  "description": "Folder picker for LectureGrab",
+  "path": "/usr/lib/lecturegrab/lecturegrab-helper",
+  "type": "stdio",
+  "allowed_extensions": ["lecturegrab@shamx04.github.io"]
+}

@@ -13,19 +13,17 @@ fs.rmSync(tmp, { recursive: true, force: true });
 fs.mkdirSync(tmp, { recursive: true });
 
 const fileId = (n) => `FILE${n}`.padEnd(28, 'x');
-const courses = {
-  AAA: { posts: [['Lecture # 1', [1], 900], ['Lecture # 2', [2, 21], 1800], ['Slides deck', ['pres'], 700], ['Locked', [9], 500], ['No files', [], 600]], more: [['Old lecture', [3], 1500]] },
-  BBB: { posts: [['OS intro', [5], 900]], more: [] },
-};
+const posts = [['Lecture # 1', [1], 900], ['Lecture # 2', [2, 21], 1800], ['Slides deck', ['pres'], 700], ['Locked', [9], 500], ['No files', [], 600]];
+const more = [['Old lecture', [3], 1500]];
 
 function classworkPage({ posts, more }) { // runs in the browser
   const main = document.querySelector('main');
   const list = document.createElement('ul');
   const add = ([title, files, delay]) => {
     const li = document.createElement('li');
-    li.innerHTML = `<div role="button" aria-expanded="false" aria-label="${title} ">${title}</div><button aria-haspopup="menu" aria-expanded="false">⋮</button>`;
-    const button = li.firstChild;
-    li.lastChild.onclick = () => { throw new Error('a menu was opened'); };
+    li.innerHTML = `<div>Material</div><div role="button" aria-expanded="false" aria-label="${title} ">${title}</div><div>Posted Nov 15, 2026</div><button aria-haspopup="menu" aria-expanded="false">more_vert</button>`;
+    const button = li.querySelector('[role="button"]');
+    li.querySelector('button').onclick = () => { throw new Error('a menu was opened'); };
     button.onclick = () => {
       const open = button.getAttribute('aria-expanded') === 'true';
       list.querySelectorAll('[role="button"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
@@ -49,7 +47,7 @@ function classworkPage({ posts, more }) { // runs in the browser
     button.textContent = 'View more';
     button.onclick = () => { button.remove(); setTimeout(() => more.forEach(add), 900); };
     main.append(button);
-  }, 1200);
+  }, 4500); // the real one fills in late, too
 }
 
 const key = path.join(tmp, 'key.pem'), cert = path.join(tmp, 'cert.pem');
@@ -66,13 +64,16 @@ const server = https.createServer({ key: fs.readFileSync(key), cert: fs.readFile
   }
   if (url.hostname === 'classroom.google.com') {
     res.setHeader('set-cookie', 'login=1; Domain=google.com; Path=/; Secure; SameSite=Lax');
-    const course = url.pathname.match(/\/w\/(\w+)/)?.[1];
-    if (course) return html(`<main></main><script>(${classworkPage})(${JSON.stringify(courses[course])})</script>`);
-    if (url.pathname.endsWith('/h')) return html(`<a aria-label="Google Account: X (me@uni.edu)" href="https://accounts.google.com/x">.</a>
-      <nav><a href="/c/AAA" aria-label="DevOps: Theory 7-A">DDevOps</a><a href="/c/BBB" aria-label="OS Lab">OS</a></nav>
-      <main><a href="/c/AAA"></a><a href="/c/AAA/sp/1/all/default" aria-label="Open your work">w</a></main>`);
-    return html(`<main><p>Stream</p>${url.pathname.endsWith('AAA') ? `<a href="https://drive.google.com/file/d/${fileId(1)}/view" aria-label="Attachment: PDF: dup.pdf"></a>
-      <a href="https://youtu.be/abc" aria-label="Attachment: YouTube video: Talk"></a>` : ''}</main>`);
+    const nav = '<nav><a href="/c/AAA" aria-label="DevOps: Theory 7-A">D</a></nav>';
+    if (!url.pathname.includes('AAA')) return html(`${nav}<main><a href="/c/AAA">DevOps</a></main>`);
+    if (url.pathname.includes('/w/')) return html(`${nav}<main></main><script>(${classworkPage})(${JSON.stringify({ posts, more })})</script>`);
+    const file = (n, name) => `<a href="https://drive.google.com/file/d/${fileId(n)}/view" aria-label="Attachment: PDF: ${name}"><div>${name}</div><div>PDF</div></a>`;
+    return html(`${nav}<main><section>
+      <div data-stream-item-id="1"><h2>Post by A Teacher</h2><div>A Teacher</div><div>Created Oct 24, 2026</div><div>Oct 24, 2026</div>
+        <button aria-haspopup="menu">more_vert</button><div>More options</div><div>Dear students, the outline is attached.</div>
+        <div data-stream-item-id="1" id="late">${file(5, 'Outline.pdf')}<a href="https://youtu.be/abc" aria-label="Attachment: YouTube video: Talk"><div>Talk</div></a></div></div>
+      <div data-stream-item-id="2"><div>A Teacher posted a new material: Lecture # 1</div><button aria-haspopup="menu">more_vert</button></div>
+      </section></main><script>{ const late = document.querySelector('#late'), kept = late.innerHTML; late.innerHTML = ''; setTimeout(() => { late.innerHTML = kept; }, 1800); }</script>`);
   }
   const id = url.searchParams.get('id') || fileId('pres');
   // Google only sends a class file to someone who is signed in.
@@ -100,9 +101,7 @@ await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
 export const mockPort = server.address().port;
 export const proxyPort = proxy.address().port;
 
-export const expected = ['DevOps- Theory 7-A/FILE1 week.pdf', 'DevOps- Theory 7-A/FILE2 week (1).pdf', 'DevOps- Theory 7-A/FILE2 week.pdf',
-  'DevOps- Theory 7-A/FILE3 week.pdf', 'DevOps- Theory 7-A/FILEpres week.pdf', 'OS Lab/FILE5 week.pdf'];
+export const expected = ['FILE1 week.pdf', 'FILE2 week (1).pdf', 'FILE2 week.pdf', 'FILE3 week.pdf', 'FILE5 week.pdf', 'FILEpres week.pdf'];
 
 // Firefox names a second copy "x(1).pdf" where Chrome writes "x (1).pdf".
-export const savedIn = (downloads) => fs.readdirSync(path.join(downloads, 'Lectures'), { recursive: true, withFileTypes: true })
-  .filter((e) => e.isFile()).map((e) => `${path.basename(e.parentPath)}/${e.name.replace(/ ?\((\d)\)/, ' ($1)')}`).sort();
+export const savedIn = (folder) => fs.readdirSync(folder).map((f) => `${f.replace(/ ?\((\d)\)/, ' ($1)')}`).sort();

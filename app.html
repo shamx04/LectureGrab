@@ -2,49 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
 <title>LectureGrab</title>
-<link rel="icon" href="icons/32.png">
 <link rel="stylesheet" href="app.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header>
-  <div class="bar">
-    <img src="icons/logo.svg" width="40" height="40" alt="">
-    <div class="grow">
-      <h1>LectureGrab</h1>
-      <p id="who">Google Classroom</p>
-    </div>
-    <select id="account" aria-label="Google account">
-      <option value="0">1st account</option><option value="1">2nd account</option><option value="2">3rd account</option>
-      <option value="3">4th account</option><option value="4">5th account</option>
-    </select>
-    <button id="scan">Find lectures</button>
-  </div>
-  <p id="status" role="status">Press “Find lectures” to look through all your classes.</p>
-  <progress id="progress" hidden></progress>
-  <div id="tools" hidden>
-    <input id="filter" type="search" placeholder="Search files" aria-label="Search files">
-    <div class="bar">
-      <label class="grow"><input id="all" type="checkbox"> Select all</label>
-      <label><input id="old" type="checkbox"> Show downloaded</label>
-    </div>
-  </div>
+  <img src="icons/logo.svg" width="28" height="28" alt="">
+  <h1 id="name">LectureGrab</h1>
+  <button id="refresh" class="icon" title="Check again" aria-label="Check again" hidden><svg viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.140.69 4.22 1.78L13 11h7V4z"/></svg></button>
+  <button id="close" class="icon" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+  <div id="loading" role="progressbar" aria-label="Looking for files" hidden></div>
 </header>
+<div id="empty"><img src="icons/logo.svg" width="72" height="72" alt=""><p id="message"></p></div>
+<div id="tools" hidden>
+  <input id="filter" type="search" placeholder="Search files and posts" aria-label="Search files and posts">
+  <label><input id="all" type="checkbox"> Select all</label>
+</div>
 <main id="list"></main>
-<footer>
-  <div class="bar">
-    <div class="grow">
-      <span class="soft">Save to</span>
-      <strong id="folder" hidden></strong>
-      <span id="sub" hidden>Downloads / <input id="subfolder" aria-label="Folder inside Downloads" maxlength="80"></span>
-    </div>
-    <button id="choose" hidden>Choose folder</button>
-    <button id="allow" hidden>Use any folder</button>
+<footer id="bar" hidden>
+  <p id="status" role="status"></p>
+  <div class="row">
+    <select id="folder" aria-label="Save to"></select>
+    <button id="download" class="primary">Download</button>
   </div>
-  <label><input id="split" type="checkbox"> Make a folder for each class</label>
-  <button id="download" class="primary">Download</button>
 </footer>
 </body>
 </html>

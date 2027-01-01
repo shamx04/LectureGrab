@@ -1,195 +1,184 @@
+// The panel. It runs in a frame on the Classroom page; page.js, outside the frame, tells it which class is open.
 import { parseLink, safeName } from './links.js';
-import { readClasses, readMaterials } from './scan.js';
-import { canPick, savedFolder, pickFolder, mayWrite, saveToFolder, saveToDownloads } from './save.js';
+import * as tools from './save.js';
 
 const $ = (id) => document.getElementById(id);
 const store = chrome.storage.local;
 const PARALLEL = 6; // browsers allow six connections to a site at once
+const firefox = location.protocol === 'moz-extension:';
 
-let classes = [];       // [{ id, name, items: [{ kind, id, name, url, download, checked, state, bad }], error }]
-let done = {};          // fileId -> time downloaded
-let busy = false;
-let folder = null;      // the picked folder, where the browser has a folder picker
+let current = null;   // the open class { id, name, account }
+let parts = {};       // { stream: [post], classwork: [post] }, post: { title, note, files: [item] }
+let done = {};        // file id -> time downloaded
+let busy = false, scanning = false;
+let picked = null;    // the picked folder { name, path? }
+let place = 'downloads';
 
-const say = (text) => { $('status').textContent = text; };
-const files = () => classes.flatMap((c) => c.items.filter((i) => i.kind === 'file'));
-const listed = (item) => !done[item.id] || item.state || $('old').checked;
-const visible = (item) => {
-  const q = $('filter').value.trim().toLowerCase();
-  return listed(item) && (!q || `${item.post} ${item.name}`.toLowerCase().includes(q));
-};
-// Ticked files count even while a search hides them, so several searches can build one selection.
-const picked = () => files().filter((i) => i.checked && listed(i));
+// ---------- Talking to the page ----------
 
-// ---------- Scanning ----------
-
-async function loadPage(tabId, url) {
-  const loaded = new Promise((resolve, reject) => {
-    const finish = (error) => {
-      clearTimeout(timer);
-      chrome.tabs.onUpdated.removeListener(onUpdate);
-      chrome.tabs.onRemoved.removeListener(onRemove);
-      error ? reject(error) : resolve();
-    };
-    let started = false; // skip the blank page's own "complete"
-    const onUpdate = (id, info) => {
-      if (id !== tabId) return;
-      if (info.status === 'loading') started = true;
-      if (info.status === 'complete' && started) finish();
-    };
-    const onRemove = (id) => { if (id === tabId) finish(new Error('The scanning window was closed.')); };
-    const timer = setTimeout(() => finish(new Error('Classroom took too long to load.')), 45000);
-    chrome.tabs.onUpdated.addListener(onUpdate);
-    chrome.tabs.onRemoved.addListener(onRemove);
-  });
-  await Promise.all([loaded, chrome.tabs.update(tabId, { url })]);
-}
-
-async function run(tabId, func) {
-  let result;
-  try {
-    [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func });
-  } catch (e) {
-    // Sign-in lives on accounts.google.com, which this extension deliberately can't touch.
-    if (/cannot access|permission/i.test(e.message)) throw new Error('Google asked for a sign-in. Sign in to Classroom in this browser, then try again.');
-    throw e;
-  }
-  if (!result) throw new Error('Classroom’s page could not be read.');
-  return result;
-}
-
-// Firefox lets people withhold site access, and may not grant it on install.
-const sites = { origins: chrome.runtime.getManifest().host_permissions };
-let allowed = true;
-
-async function scan() {
-  if (!allowed && !(allowed = await chrome.permissions.request(sites))) {
-    return say('LectureGrab needs access to Classroom and Drive to find your lectures.');
-  }
-  const account = $('account').value;
-  const base = `https://classroom.google.com/u/${account}`;
-  setBusy(true);
-  classes = [];
-  render();
-  say('Opening Classroom in another window. Leave it in view; it closes by itself.');
-  $('progress').hidden = false;
-  $('progress').removeAttribute('value');
-  let win;
-  try {
-    // A real window, because Chrome stops rendering background tabs and Classroom loads as it renders.
-    win = await chrome.windows.create({ url: 'about:blank', type: 'popup', focused: true, width: 900, height: 800 });
-    const tabId = (win.tabs || await chrome.tabs.query({ windowId: win.id }))[0].id;
-    await loadPage(tabId, `${base}/h`);
-    const home = await run(tabId, readClasses);
-    if (home.email) $('who').textContent = home.email;
-    if (!home.classes.length) throw new Error('No classes found on this account. Try another one in the account menu.');
-
-    $('progress').max = home.classes.length;
-    for (const [n, c] of home.classes.entries()) {
-      say(`Looking in ${c.name} (${n + 1} of ${home.classes.length})`);
-      $('progress').value = n;
-      const entry = { ...c, items: [], error: '' };
-      const seen = new Set();
-      // Stream holds announcements; Classwork holds materials and assignments.
-      for (const path of [`w/${c.id}/t/all`, `c/${c.id}`]) {
-        try {
-          await loadPage(tabId, `${base}/${path}`);
-          for (const { href, name, post } of await run(tabId, readMaterials)) {
-            const item = parseLink(href, account);
-            if (!item || seen.has(item.id)) continue;
-            seen.add(item.id);
-            entry.items.push({ ...item, name, post, checked: false });
-          }
-        } catch (e) {
-          if (!(await chrome.tabs.get(tabId).catch(() => null))) throw new Error('The scanning window was closed, so the scan stopped early.');
-          entry.error = `Part of this class could not be read: ${e.message}`;
-        }
-      }
-      classes.push(entry);
-      render();
-    }
-    await store.set({ last: { account, who: $('who').textContent, when: Date.now(), classes } });
-    const fresh = files().filter((i) => !done[i.id]).length;
-    say(`${fresh} new ${fresh === 1 ? 'file' : 'files'} in ${classes.length} ${classes.length === 1 ? 'class' : 'classes'}. Tick what you need.`);
-  } catch (e) {
-    say(e.message);
-  } finally {
-    if (win) chrome.windows.remove(win.id).catch(() => {});
-    $('progress').hidden = true;
-    setBusy(false);
-  }
-}
-
-let beforePause = '';
-chrome.runtime.onMessage.addListener(({ paused }) => {
-  if (paused) {
-    beforePause = $('status').textContent;
-    say('Paused: bring the Classroom window back into view to continue.');
-  } else if (beforePause) say(beforePause);
+let port, asked = 0;
+const answers = new Map();
+const page = (job, rest = {}) => new Promise((resolve, reject) => {
+  answers.set(++asked, { resolve, reject });
+  port.postMessage({ ask: asked, job, ...rest });
+});
+addEventListener('message', (e) => {
+  if (e.origin !== 'https://classroom.google.com' || e.source !== parent || e.data !== 'lecturegrab') return;
+  port = e.ports[0];
+  port.onmessage = ({ data }) => {
+    if ('class' in data) return openClass(data.class);
+    if (data.part) return addPart(data);
+    const { resolve, reject } = answers.get(data.answer);
+    answers.delete(data.answer);
+    data.error ? reject(Object.assign(new Error(data.error.message), { name: data.error.name })) : resolve(data.value);
+  };
+  start();
 });
 
-// ---------- Downloading ----------
+// ---------- The list ----------
+
+const items = () => Object.values(parts).flat().flatMap((p) => p.files);
+const files = () => items().filter((i) => i.kind === 'file');
+const matches = (post, item) => {
+  const q = $('filter').value.trim().toLowerCase();
+  return !q || `${post.title} ${item.name}`.toLowerCase().includes(q);
+};
+const shownFiles = () => Object.values(parts).flat().flatMap((p) => p.files.filter((i) => i.kind === 'file' && matches(p, i)));
+const cacheKey = () => `class:${current.account}/${current.id}`;
+
+async function openClass(c) {
+  current = c;
+  parts = {};
+  scanning = false;
+  $('filter').value = '';
+  $('status').textContent = '';
+  if (c) {
+    parts = (await store.get(cacheKey()))[cacheKey()] || {}; // the last list, straight away
+    if (current !== c) return;
+  }
+  render();
+  if (c) scan();
+}
+
+function addPart({ part, posts, final, of }) {
+  if (current?.id !== of) return;
+  // While reading, the list may only grow: a remembered one stays until the new one is complete.
+  const count = (ps = []) => ps.reduce((n, p) => n + p.files.length, 0);
+  if (!final && count(posts) <= count(parts[part])) return;
+  const old = new Map(items().map((i) => [i.id, i]));
+  const seen = new Set(Object.entries(parts).filter(([name]) => name !== part).flatMap(([, ps]) => ps.flatMap((p) => p.files.map((i) => i.id))));
+  parts[part] = posts.map((p) => ({
+    ...p,
+    files: p.files.flatMap(({ href, name, type }) => {
+      const item = parseLink(href, current.account);
+      if (!item || seen.has(item.id)) return [];
+      seen.add(item.id);
+      return [Object.assign(old.get(item.id) || { checked: false }, item, { name, type })];
+    }),
+  })).filter((p) => p.files.length);
+  const plain = Object.fromEntries(Object.entries(parts).map(([k, ps]) => [k, ps.map((p) => ({ ...p, files: p.files.map(({ checked, state, bad, ...i }) => i) }))]));
+  store.set({ [cacheKey()]: plain });
+  render();
+}
+
+async function scan() {
+  const c = current;
+  scanning = true;
+  render();
+  try {
+    await page('scan');
+  } catch (e) {
+    if (current === c) $('status').textContent = e.message;
+  }
+  if (current !== c) return; // the new class has its own scan running
+  scanning = false;
+  render();
+}
+
+// ---------- Saving ----------
+
+const canPick = { page: false, helper: false };
+
+// Firefox leaves the saving to background.js.
+const use = async (tool, ...args) => {
+  if (chrome.downloads) return tools[tool](...args);
+  const { value, error } = await chrome.runtime.sendMessage({ tool, args });
+  if (error) throw Object.assign(new Error(error.message), { name: error.name });
+  return value;
+};
 
 async function choose() {
   try {
-    folder = await pickFolder();
-    render();
+    if (canPick.page) picked = { name: await page('pick') };
+    else if (canPick.helper) {
+      const { path } = await use('helper', { pick: picked?.path || '' });
+      if (!path) return false;
+      picked = { path, name: path.split('/').pop() || path };
+      await store.set({ picked });
+    } else {
+      $('status').textContent = firefox
+        ? 'Firefox needs the LectureGrab helper to save outside Downloads. The website shows how to add it.'
+        : 'Set “File System Access API” to Enabled on the page that opened, then relaunch the browser.';
+      use('open', firefox ? 'https://shamx04.github.io/LectureGrab/#install' : 'chrome://flags/#file-system-access-api');
+      return false;
+    }
+    place = 'picked';
+    await store.set({ place });
     return true;
   } catch (e) {
-    if (e.name !== 'AbortError') say(`That folder can’t be used: ${e.message}`);
+    if (e.name !== 'AbortError') $('status').textContent = `That folder can’t be used: ${e.message}`;
     return false;
+  } finally {
+    render();
   }
 }
 
-async function downloadAll() {
-  if (canPick) {
-    if (!folder && !(await choose())) return;
-    if (!(await mayWrite(folder))) return say(`LectureGrab needs your permission to save in “${folder.name}”.`);
-  }
-  const target = canPick ? folder : safeName($('subfolder').value || 'Lectures');
-  const save = canPick ? saveToFolder : saveToDownloads;
-  const split = $('split').checked;
-  const queue = classes.flatMap((c) => c.items
-    .filter((i) => i.kind === 'file' && i.checked && listed(i))
-    .map((item) => ({ item, sub: split ? safeName(c.name) : '' })));
+async function download() {
+  const queue = files().filter((i) => i.checked);
   if (!queue.length) return;
-  const total = queue.length;
-  let finished = 0, failed = 0;
-  setBusy(true);
-  $('progress').hidden = false;
-  $('progress').max = total;
-  $('progress').value = 0;
-  const count = () => say(`Downloading: ${finished} of ${total} done`);
-  count();
+  if (place === 'picked' && canPick.page && !(await page('mayWrite'))) {
+    $('status').textContent = `LectureGrab needs your permission to save in “${picked.name}”.`;
+    return;
+  }
+  const sub = safeName(current.name);
+  const save = async (item) => {
+    if (place === 'picked' && canPick.page) return page('write', await tools.fetchFile(item));
+    return use('save', { name: item.name, download: item.download }, ['Lectures', sub], place === 'picked' ? picked.path : null);
+  };
 
+  const total = queue.length, where = place === 'picked' ? `“${picked.name}”` : `Downloads / Lectures / ${sub}`;
+  let finished = 0, failed = 0;
+  busy = true;
+  render();
+  const count = () => { $('status').textContent = `Downloading: ${finished} of ${total} done`; };
+  count();
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
-    for (let job; (job = queue.shift());) {
-      const { item, sub } = job;
+    for (let item; (item = queue.shift());) {
       Object.assign(item, { state: 'Downloading', bad: false });
       refresh(item);
       try {
-        await save(item, target, sub);
+        await save(item);
         done[item.id] = Date.now();
         await store.set({ done });
-        Object.assign(item, { state: 'Saved', checked: false });
+        Object.assign(item, { state: '', checked: false });
       } catch (e) {
         failed++;
-        const why = e.message === 'blocked' ? 'Google blocked this download. Use Open.'
-          : e.name === 'TypeError' ? (navigator.onLine ? 'Google wouldn’t send this file. Use Open.' : 'No internet connection.')
-          : e.name === 'NotFoundError' ? 'The folder is gone. Choose it again.' : `Failed (${e.message})`;
+        const why = e.message === 'blocked' ? 'Locked by your teacher. Use Open.'
+          : e.name === 'TypeError' ? (navigator.onLine ? 'Google wouldn’t send this file. Use Open.' : 'No internet connection')
+          : e.name === 'NotFoundError' ? 'The folder is gone. Choose it again.' : `Failed: ${e.message}`;
         Object.assign(item, { state: why, bad: true });
       }
-      $('progress').value = ++finished;
+      finished++;
       count();
       refresh(item);
     }
   }));
-  $('progress').hidden = true;
-  say(`Saved ${total - failed} of ${total} in ${canPick ? `“${folder.name}”` : `Downloads/${target}`}.${failed ? ' The ones that failed are still ticked, so you can try again.' : ''}`);
-  setBusy(false);
+  busy = false;
+  render();
+  $('status').textContent = `Saved ${total - failed} of ${total} in ${where}.`;
 }
 
-// ---------- Page ----------
+// ---------- Drawing ----------
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -198,92 +187,88 @@ function el(tag, props = {}, ...children) {
 }
 
 const rows = new Map(); // item -> its row, so progress redraws one row and not the whole list
-function refresh(item) {
-  const old = rows.get(item);
-  if (old?.isConnected) old.replaceWith(row(item));
-}
+const refresh = (item) => { const old = rows.get(item); if (old?.isConnected) old.replaceWith(row(item)); };
 
 function row(item) {
-  const label = el('label');
-  if (item.kind === 'file') {
-    label.append(el('input', { type: 'checkbox', id: `f-${item.id}`, checked: item.checked, disabled: busy, onchange: (e) => { item.checked = e.target.checked; render(); } }));
-  }
-  const text = el('span', { textContent: item.name });
-  if (item.post && item.post !== item.name) text.append(el('small', { textContent: item.post }));
-  label.append(text);
-  const note = item.state || (done[item.id] ? 'Downloaded' : { folder: 'Drive folder', link: 'Link' }[item.kind] || '');
-  const li = el('li', {}, label,
-    el('span', { className: `state${item.bad ? ' bad' : ''}`, textContent: note }),
-    el('a', { href: item.url, target: '_blank', rel: 'noreferrer', textContent: 'Open' }));
+  const note = item.state || (done[item.id] ? 'Downloaded' : item.type || { folder: 'Drive folder', link: 'Link' }[item.kind] || '');
+  const text = el('span', {}, item.name, el('small', { textContent: note, className: item.bad ? 'bad' : !item.state && done[item.id] ? 'done' : '' }));
+  const label = item.kind === 'file'
+    ? el('label', {}, el('input', { type: 'checkbox', id: `f-${item.id}`, checked: item.checked, disabled: busy, onchange: (e) => { item.checked = e.target.checked; render(); } }), text)
+    : el('label', {}, text);
+  const li = el('li', {}, label);
+  if (item.kind !== 'file' || item.bad) li.append(el('a', { href: item.url, target: '_blank', rel: 'noreferrer', textContent: 'Open' }));
   rows.set(item, li);
   return li;
 }
 
+function card(post, n) {
+  const shown = post.files.filter((i) => matches(post, i));
+  const tickable = shown.filter((i) => i.kind === 'file');
+  const ticked = tickable.filter((i) => i.checked).length;
+  const head = el('label', { className: 'post' }, el('span', {}, el('b', { textContent: post.title, title: post.title }), el('small', { textContent: post.note })));
+  if (tickable.length) {
+    const all = el('input', { type: 'checkbox', id: n, disabled: busy, checked: ticked === tickable.length,
+      onchange: (e) => { tickable.forEach((i) => { i.checked = e.target.checked; }); render(); } });
+    all.indeterminate = ticked > 0 && ticked < tickable.length;
+    head.prepend(all);
+  }
+  return el('section', {}, head, el('ul', {}, ...shown.map(row)));
+}
+
 function render() {
   const focused = document.activeElement?.id;
+  const any = items().length > 0;
   rows.clear();
-  $('tools').hidden = !classes.length;
-  $('list').replaceChildren(...classes.map((c) => {
-    const shown = c.items.filter(visible);
-    const tickable = shown.filter((i) => i.kind === 'file');
-    const all = el('input', { type: 'checkbox', id: `c-${c.id}`, disabled: busy || !tickable.length, checked: tickable.length > 0 && tickable.every((i) => i.checked),
-      onchange: (e) => { tickable.forEach((i) => { i.checked = e.target.checked; }); render(); } });
-    all.indeterminate = !all.checked && tickable.some((i) => i.checked);
-    const section = el('section', {}, el('h2', {}, el('label', {}, all, c.name)));
-    if (c.error) section.append(el('p', { className: 'state bad', textContent: c.error }));
-    section.append(shown.length ? el('ul', {}, ...shown.map(row)) : el('p', { className: 'empty', textContent: c.items.length ? 'Nothing new to show.' : 'No files found.' }));
-    return section;
+  $('name').textContent = current?.name || 'LectureGrab';
+  $('refresh').hidden = !current;
+  $('refresh').disabled = scanning || busy;
+  $('loading').hidden = !scanning;
+  $('tools').hidden = $('bar').hidden = !any;
+  $('empty').hidden = any;
+  $('message').textContent = !current ? 'Open a class to see its files'
+    : scanning ? 'Looking for files in this class'
+    : $('status').textContent || 'No files in this class yet';
+  $('list').replaceChildren(...[['stream', 'Stream'], ['classwork', 'Classwork']].flatMap(([part, title]) => {
+    const posts = (parts[part] || []).map((p, n) => [p, `p-${part}-${n}`]).filter(([p]) => p.files.some((i) => matches(p, i)));
+    return posts.length ? [el('h2', { textContent: title }), ...posts.map(([p, id]) => card(p, id))] : [];
   }));
-  if (focused) $(focused)?.focus();
-  const shown = files().filter(visible);
-  const ticked = shown.filter((i) => i.checked).length;
+  const shown = shownFiles(), ticked = shown.filter((i) => i.checked).length;
   Object.assign($('all'), { checked: ticked > 0 && ticked === shown.length, indeterminate: ticked > 0 && ticked < shown.length, disabled: busy || !shown.length });
-  $('folder').textContent = folder ? folder.name : 'no folder chosen yet';
-  $('choose').textContent = folder ? 'Change' : 'Choose folder';
-  const n = picked().length;
-  $('download').textContent = n ? `Download ${n} ${n === 1 ? 'file' : 'files'}` : 'Tick files to download';
+
+  $('folder').replaceChildren(
+    new Option('Downloads / Lectures', 'downloads'),
+    ...(picked ? [new Option(picked.name, 'picked')] : []),
+    new Option('Choose a folder…', 'choose'),
+  );
+  $('folder').value = place;
+  $('folder').title = place === 'picked' ? picked.path || picked.name : '';
+  $('folder').disabled = busy;
+  const n = files().filter((i) => i.checked).length;
+  $('download').textContent = n ? `Download (${n})` : 'Download';
   $('download').disabled = busy || !n;
+  if (focused) $(focused)?.focus();
 }
 
-function setBusy(value) {
-  busy = value;
-  for (const id of ['scan', 'account', 'choose', 'subfolder', 'split']) $(id).disabled = value;
-  render();
-}
-
-$('scan').onclick = scan;
-$('download').onclick = downloadAll;
-$('filter').oninput = $('old').onchange = render;
-$('all').onchange = (e) => { files().filter(visible).forEach((i) => { i.checked = e.target.checked; }); render(); };
-$('choose').onclick = choose;
-$('allow').onclick = () => {
-  say('Set “File System Access API” to Enabled, then relaunch the browser.');
-  chrome.tabs.create({ url: 'chrome://flags/#file-system-access-api' });
+$('close').onclick = () => page('close');
+addEventListener('keydown', (e) => { if (e.key === 'Escape') page('close'); });
+$('refresh').onclick = scan;
+$('filter').oninput = render;
+$('all').onchange = (e) => { shownFiles().forEach((i) => { i.checked = e.target.checked; }); render(); };
+$('download').onclick = download;
+$('folder').onchange = async (e) => {
+  if (e.target.value === 'choose') return choose();
+  place = e.target.value;
+  await store.set({ place });
 };
-$('split').onchange = () => store.set({ split: $('split').checked });
-$('subfolder').onchange = () => store.set({ subfolder: $('subfolder').value });
-$('account').onchange = () => { store.set({ account: $('account').value }); start(); };
-
-// Show the last scan straight away, so opening the window doesn't mean waiting.
 async function start() {
-  const saved = await store.get({ account: '0', done: {}, split: true, subfolder: 'Lectures', last: null });
-  $('account').value = saved.account;
-  if (!$('account').value) $('account').value = '0';
+  const saved = await store.get({ done: {}, place: 'downloads', picked: null });
   done = saved.done;
-  $('split').checked = saved.split;
-  $('subfolder').value = saved.subfolder;
-  const last = saved.last?.account === $('account').value ? saved.last : null;
-  classes = last?.classes || [];
-  $('who').textContent = last?.who || 'Google Classroom';
-  $('scan').textContent = last ? 'Check for new' : 'Find lectures';
-  say(last ? `Last checked ${new Date(last.when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`
-    : 'Press “Find lectures” to look through all your classes.');
+  canPick.page = await page('canPick');
+  canPick.helper = !canPick.page && await use('helper', { hello: true }).then(() => true, () => false);
+  if (canPick.page) {
+    const name = await page('folder');
+    picked = name ? { name } : null;
+  } else if (canPick.helper) picked = saved.picked;
+  place = picked ? saved.place : 'downloads';
   render();
 }
-
-$('folder').hidden = $('choose').hidden = !canPick;
-$('sub').hidden = canPick;
-$('allow').hidden = canPick || !navigator.brave;
-allowed = await chrome.permissions.contains(sites);
-if (canPick) folder = await savedFolder();
-await start();

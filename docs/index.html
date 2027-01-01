@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>LectureGrab: download Google Classroom lectures</title>
-<meta name="description" content="A free browser extension that finds the files in all your Google Classroom classes and downloads the ones you tick.">
+<meta name="description" content="A free browser extension that lists every file in a Google Classroom class and downloads the ones you tick.">
 <meta property="og:title" content="LectureGrab">
-<meta property="og:description" content="Download your Google Classroom lectures, all at once. Free and open source.">
+<meta property="og:description" content="Download a whole class's lectures at once. Free and open source.">
 <meta property="og:image" content="https://shamx04.github.io/LectureGrab/icon.png">
 <link rel="icon" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,11 +23,11 @@
   </nav>
   <header class="wrap hero" id="top">
     <div>
-      <h1>Download your Classroom lectures, all at once</h1>
-      <p>LectureGrab looks through every Google Classroom class you have, lists the files, and saves the ones you tick. Ready for studying, or for your AI.</p>
+      <h1>Download a whole class's lectures at once</h1>
+      <p>LectureGrab lists every file in your Google Classroom class, right on the page, and saves the ones you tick. Ready for studying, or for your AI.</p>
       <p class="actions"><a class="button" href="#install">Get LectureGrab</a> <span class="chalk">free and open source</span></p>
     </div>
-    <div class="demo" id="demo" data-step="0" role="img" aria-label="Animation: pressing the round LectureGrab button in Google Classroom opens a window, three lectures are ticked, and they are saved into class folders.">
+    <div class="demo" id="demo" data-step="0" role="img" aria-label="Animation: pressing the round LectureGrab button in Google Classroom opens a panel, three lectures are ticked, and they are saved into class folders.">
       <div class="page">
         <div class="tabs"><i></i><i></i><i></i><span>Classroom</span></div>
         <div class="banner">DevOps Engineering</div>
@@ -54,9 +54,9 @@
 <section class="wrap" id="how">
   <h2>Press, tick, download</h2>
   <ol class="how">
-    <li><div class="pic"><span class="round"><img src="logo.svg" alt=""></span></div><h3>Press the button in Classroom</h3><p>It sits in the corner of every Classroom page. No digging through extension menus.</p></li>
-    <li><div class="pic ticks"><span>Week 1 slides.pptx</span><span>Week 2 slides.pptx</span><span>Lab manual.pdf</span></div><h3>Tick what you need</h3><p>Files from all your classes, in one list with search. What you already downloaded stays out of the way.</p></li>
-    <li><div class="pic bars"><span></span><span></span><span></span></div><h3>Download</h3><p>Six files at a time, sorted into a folder for each class. Google Docs and Slides arrive as PDFs.</p></li>
+    <li><div class="pic"><span class="round"><img src="logo.svg" alt=""></span></div><h3>Press the button in your class</h3><p>A panel opens on the page and lists the files from Stream and Classwork. No new tabs or windows.</p></li>
+    <li><div class="pic ticks"><span>Week 1 slides.pptx</span><span>Week 2 slides.pptx</span><span>Lab manual.pdf</span></div><h3>Tick what you need</h3><p>Every file sits under the post or announcement it came from. Search, or select a whole post at once.</p></li>
+    <li><div class="pic bars"><span></span><span></span><span></span></div><h3>Download</h3><p>Pick a folder next to the button and everything lands there, six files at a time. Google Docs and Slides arrive as PDFs.</p></li>
   </ol>
 </section>
 
@@ -64,7 +64,7 @@
   <div class="wrap">
     <h2>Get LectureGrab</h2>
     <div class="pick" id="pick" role="group" aria-label="Your browser">
-      <button data-b="chrome">Chrome</button><button data-b="brave">Brave</button><button data-b="edge">Edge</button><button data-b="chromium">Chromium</button><button data-b="firefox">Firefox</button>
+      <button data-b="chrome">Chrome</button><button data-b="brave">Brave</button><button data-b="edge">Edge</button><button data-b="chromium">Chromium, Opera, Vivaldi</button><button data-b="firefox">Firefox</button>
     </div>
 
     <div class="card" id="chromium-steps">
@@ -80,7 +80,7 @@
           <p>Turn on <b>Developer mode</b>, press <b>Load unpacked</b> and choose the LectureGrab folder.</p>
           <div class="mini" aria-hidden="true"><span>Developer mode</span><i class="switch"></i><em>Load unpacked</em></div></li>
       </ol>
-      <p class="brave" hidden>To save into any folder in Brave, press <b>Use any folder</b> in LectureGrab once. Until then files go into Downloads.</p>
+      <p class="brave" hidden>Brave turns folder picking off. Press <b>Choose a folder</b> in LectureGrab once and it shows the setting to change. Until then files go into Downloads.</p>
       <details><summary>Prefer one command?</summary>
         <p>It downloads the newest version to your home folder and copies the folder's path. Run it again to update.</p>
         <div class="pick small" id="os" role="group" aria-label="Your system"><button data-os="unix">Linux and macOS</button><button data-os="windows">Windows PowerShell</button></div>
@@ -90,11 +90,11 @@
 
     <div class="card" id="firefox-steps" hidden>
       <h3>Firefox on Arch Linux</h3>
-      <p>Arch's Firefox accepts LectureGrab for good. Run this, reopen Firefox and press <b>Enable</b>.</p>
-      <div class="copy"><code id="arch">git clone https://github.com/shamx04/LectureGrab.git &amp;&amp; ./LectureGrab/scripts/install-firefox-arch.sh</code><button data-copy="arch">Copy</button></div>
+      <p>Arch's Firefox accepts LectureGrab for good. Run this, reopen Firefox and press <b>Enable</b>. It also adds the folder picker.</p>
+      <div class="copy"><code id="arch">curl -fsSL https://github.com/shamx04/LectureGrab/releases/latest/download/install-firefox-arch.sh | sh</code><button data-copy="arch">Copy</button></div>
       <h3>Firefox everywhere else</h3>
       <p>Firefox only keeps add-ons that Mozilla has signed, and LectureGrab isn't signed yet. You can still try it until you close Firefox: <a href="https://github.com/shamx04/LectureGrab/releases/latest/download/LectureGrab-firefox-unsigned.xpi" download>download the add-on</a>, open <code>about:debugging#/runtime/this-firefox</code>, press <b>Load Temporary Add-on</b> and choose the file.</p>
-      <p>Files are saved inside your Downloads folder.</p>
+      <p>Here, files are saved inside your Downloads folder.</p>
     </div>
   </div>
 </section>
