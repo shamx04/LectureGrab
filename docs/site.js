@@ -40,6 +40,17 @@
     setTimeout(() => { e.target.textContent = 'Copy'; }, 1800);
   });
 
+  // ---------- Downloads so far ----------
+  // GitHub counts them. Every way to install fetches exactly one of these files. Shown from 50, rounded down.
+  const counted = ['LectureGrab.zip', 'LectureGrab.tar.gz', 'LectureGrab-firefox-unsigned.xpi'];
+  fetch('https://api.github.com/repos/shamx04/LectureGrab/releases?per_page=100').then((r) => r.json()).then((releases) => {
+    const total = releases.flatMap((r) => r.assets).filter((a) => counted.includes(a.name)).reduce((n, a) => n + a.download_count, 0);
+    if (total < 50) return;
+    const step = total < 100 ? 10 : total < 1000 ? 50 : 10 ** (String(total).length - 2);
+    $('#count').textContent = ` · ${(Math.floor(total / step) * step).toLocaleString('en')}+ downloads`;
+    $('#count').hidden = false;
+  }).catch(() => {}); // offline or over GitHub's hourly limit: the page is fine without it
+
   // ---------- Motion ----------
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!calm) {

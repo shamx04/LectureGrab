@@ -24,7 +24,8 @@ nav a:not(.brand):hover { text-decoration: underline; }
 .hero > :nth-child(3) { animation-delay: .2s; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 .hero p { max-width: 54ch; margin: 18px auto 0; font-size: 19px; color: var(--soft); }
-.hero .actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: center; margin-top: 26px; font-size: 17px; }
+.hero .actions { max-width: none; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: center; margin-top: 26px; font-size: 17px; }
+#count { font-weight: 600; color: var(--deep); white-space: nowrap; animation: rise .5s; }
 .button { display: inline-block; padding: 15px 30px; border-radius: 30px; background: var(--green); color: #fff; font-weight: 600; text-decoration: none; box-shadow: 0 6px 16px #178a5040; transition: transform .2s, box-shadow .2s, background .2s; }
 .button:hover { transform: translateY(-3px); background: var(--deep); box-shadow: 0 10px 22px #178a5050; }
 .scene { position: relative; padding: clamp(32px, 3.2vw, 42px) 18px clamp(60px, 9vw, 120px); }
