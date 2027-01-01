@@ -17,7 +17,10 @@
 <div id="empty"><img src="icons/logo.svg" width="72" height="72" alt=""><p id="message"></p></div>
 <div id="tools" hidden>
   <input id="filter" type="search" placeholder="Search files and posts" aria-label="Search files and posts">
-  <label><input id="all" type="checkbox"> Select all</label>
+  <div class="row">
+    <label><input id="all" type="checkbox"> Select all</label>
+    <button id="fold-all" class="text">Collapse all</button>
+  </div>
 </div>
 <main id="list"></main>
 <footer id="bar" hidden>

@@ -51,7 +51,7 @@ Elsewhere, Firefox keeps only add-ons signed by Mozilla. To try it until you clo
 
 1. Open a class in Google Classroom and press the round LectureGrab button at the bottom right.
 2. The panel lists the files from Stream and Classwork, each under the post or announcement it came from.
-3. Tick what you need. Search finds files by name or post, and **Select all** ticks what the search shows.
+3. Tick what you need. Search finds files by name or post, and **Select all** ticks what the search shows. The arrows fold posts and sections away, and LectureGrab remembers which.
 4. Choose where to save in the list beside **Download**, then press **Download**.
 
 The list is remembered, so next time it's there straight away while LectureGrab checks for new files.

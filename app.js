@@ -10,6 +10,7 @@ const firefox = location.protocol === 'moz-extension:';
 let current = null;   // the open class { id, name, account }
 let parts = {};       // { stream: [post], classwork: [post] }, post: { title, note, files: [item] }
 let done = {};        // file id -> time downloaded
+let closed = new Set(); // what is collapsed in this class
 let busy = false, scanning = false;
 let picked = null;    // the picked folder { name, path? }
 let place = 'downloads';
@@ -44,17 +45,22 @@ const matches = (post, item) => {
   return !q || `${post.title} ${item.name}`.toLowerCase().includes(q);
 };
 const shownFiles = () => Object.values(parts).flat().flatMap((p) => p.files.filter((i) => i.kind === 'file' && matches(p, i)));
+const closedKey = () => `closed:${current.account}/${current.id}`;
 const cacheKey = () => `class:${current.account}/${current.id}`;
 
 async function openClass(c) {
   current = c;
   parts = {};
+  closed = new Set();
   scanning = false;
   $('filter').value = '';
   $('status').textContent = '';
   if (c) {
-    parts = (await store.get(cacheKey()))[cacheKey()] || {}; // the last list, straight away
+    const list = cacheKey(), folds = closedKey();
+    const saved = await store.get([list, folds]);
     if (current !== c) return;
+    parts = saved[list] || {}; // the last list, straight away
+    closed = new Set(saved[folds]);
   }
   render();
   if (c) scan();
@@ -187,13 +193,14 @@ function el(tag, props = {}, ...children) {
 }
 
 const rows = new Map(); // item -> its row, so progress redraws one row and not the whole list
-const refresh = (item) => { const old = rows.get(item); if (old?.isConnected) old.replaceWith(row(item)); };
+const refresh = (item) => { const old = rows.get(item); if (old?.isConnected) old.replaceWith(row(item)); sync(); };
+let syncs = []; // one for each post on screen, to bring its tick and count up to date
 
 function row(item) {
   const note = item.state || (done[item.id] ? 'Downloaded' : item.type || { folder: 'Drive folder', link: 'Link' }[item.kind] || '');
   const text = el('span', {}, item.name, el('small', { textContent: note, className: item.bad ? 'bad' : !item.state && done[item.id] ? 'done' : '' }));
   const label = item.kind === 'file'
-    ? el('label', {}, el('input', { type: 'checkbox', id: `f-${item.id}`, checked: item.checked, disabled: busy, onchange: (e) => { item.checked = e.target.checked; render(); } }), text)
+    ? el('label', {}, el('input', { type: 'checkbox', id: `f-${item.id}`, checked: item.checked, disabled: busy, onchange: (e) => { item.checked = e.target.checked; sync(); } }), text)
     : el('label', {}, text);
   const li = el('li', {}, label);
   if (item.kind !== 'file' || item.bad) li.append(el('a', { href: item.url, target: '_blank', rel: 'noreferrer', textContent: 'Open' }));
@@ -201,24 +208,84 @@ function row(item) {
   return li;
 }
 
+// Collapsing. `closed` holds the keys of closed sections and posts, remembered for each class.
+const searching = () => !!$('filter').value.trim();
+const postKey = (post) => `post:${post.files[0].id}`;
+const posts = () => Object.values(parts).flat();
+
+function setClosed(key, close) {
+  close ? closed.add(key) : closed.delete(key);
+  store.set({ [closedKey()]: [...closed] });
+  for (const fold of document.querySelectorAll('.fold')) if (fold.dataset.key === key) fold.update();
+  sync();
+}
+
+// A button that opens and closes `body`. While searching everything is open, so no match stays hidden.
+function foldable(key, name, button, body) {
+  const fold = el('div', { className: 'fold' }, el('div', { className: 'inside' }, body));
+  fold.dataset.key = key;
+  fold.update = () => {
+    const shut = closed.has(key) && !searching();
+    fold.classList.toggle('shut', shut);
+    fold.inert = shut;
+    button.setAttribute('aria-expanded', String(!shut));
+    button.disabled = searching();
+  };
+  if (name) button.setAttribute('aria-label', name);
+  button.onclick = () => setClosed(key, !closed.has(key));
+  fold.update();
+  return fold;
+}
+
+const arrow = () => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  path.setAttribute('d', 'M7 10l5 5 5-5');
+  svg.append(path);
+  return svg;
+};
+
 function card(post, n) {
   const shown = post.files.filter((i) => matches(post, i));
   const tickable = shown.filter((i) => i.kind === 'file');
-  const ticked = tickable.filter((i) => i.checked).length;
-  const head = el('label', { className: 'post' }, el('span', {}, el('b', { textContent: post.title, title: post.title }), el('small', { textContent: post.note })));
-  if (tickable.length) {
-    const all = el('input', { type: 'checkbox', id: n, disabled: busy, checked: ticked === tickable.length,
-      onchange: (e) => { tickable.forEach((i) => { i.checked = e.target.checked; }); render(); } });
-    all.indeterminate = ticked > 0 && ticked < tickable.length;
-    head.prepend(all);
+  const count = el('span', { className: 'count' });
+  const head = el('label', {}, el('span', {}, el('b', { textContent: post.title, title: post.title }), el('small', {}, post.note, count)));
+  const all = tickable.length && el('input', { type: 'checkbox', id: n,
+    onchange: (e) => { tickable.forEach((i) => { i.checked = e.target.checked; }); sync(); } });
+  if (all) head.prepend(all);
+  syncs.push(() => {
+    const ticked = tickable.filter((i) => i.checked).length;
+    const size = `${shown.length} ${shown.length === 1 ? 'file' : 'files'}`;
+    count.textContent = (post.note ? ' · ' : '') + (ticked ? `${ticked} of ${size} selected` : size);
+    if (all) Object.assign(all, { checked: ticked === tickable.length, indeterminate: ticked > 0 && ticked < tickable.length, disabled: busy });
+  });
+  const button = el('button', { className: 'icon', id: `${n}-fold` }, arrow());
+  const body = foldable(postKey(post), `Files in ${post.title}`, button, el('ul', {}, ...shown.map(row)));
+  return el('section', {}, el('div', { className: 'post' }, head, button), body);
+}
+
+// Ticks, counts and buttons. Changes what is there, so it can move smoothly.
+function sync() {
+  for (const [item, li] of rows) {
+    const box = li.querySelector('input');
+    if (box) Object.assign(box, { checked: item.checked, disabled: busy });
   }
-  return el('section', {}, head, el('ul', {}, ...shown.map(row)));
+  syncs.forEach((f) => f());
+  const shown = shownFiles(), ticked = shown.filter((i) => i.checked).length;
+  Object.assign($('all'), { checked: ticked > 0 && ticked === shown.length, indeterminate: ticked > 0 && ticked < shown.length, disabled: busy || !shown.length });
+  $('fold-all').hidden = searching();
+  $('fold-all').textContent = posts().some((p) => !closed.has(postKey(p))) ? 'Collapse all' : 'Expand all';
+  const n = files().filter((i) => i.checked).length;
+  $('download').textContent = n ? `Download (${n})` : 'Download';
+  $('download').disabled = busy || !n;
 }
 
 function render() {
   const focused = document.activeElement?.id;
   const any = items().length > 0;
   rows.clear();
+  syncs = [];
   $('name').textContent = current?.name || 'LectureGrab';
   $('refresh').hidden = !current;
   $('refresh').disabled = scanning || busy;
@@ -229,11 +296,11 @@ function render() {
     : scanning ? 'Looking for files in this class'
     : $('status').textContent || 'No files in this class yet';
   $('list').replaceChildren(...[['stream', 'Stream'], ['classwork', 'Classwork']].flatMap(([part, title]) => {
-    const posts = (parts[part] || []).map((p, n) => [p, `p-${part}-${n}`]).filter(([p]) => p.files.some((i) => matches(p, i)));
-    return posts.length ? [el('h2', { textContent: title }), ...posts.map(([p, id]) => card(p, id))] : [];
+    const found = (parts[part] || []).map((p, n) => [p, `p-${part}-${n}`]).filter(([p]) => p.files.some((i) => matches(p, i)));
+    if (!found.length) return [];
+    const button = el('button', { className: 'heading', id: `fold-${part}` }, arrow(), title);
+    return [el('h2', {}, button), foldable(part, '', button, el('div', {}, ...found.map(([p, id]) => card(p, id))))];
   }));
-  const shown = shownFiles(), ticked = shown.filter((i) => i.checked).length;
-  Object.assign($('all'), { checked: ticked > 0 && ticked === shown.length, indeterminate: ticked > 0 && ticked < shown.length, disabled: busy || !shown.length });
 
   $('folder').replaceChildren(
     new Option('Downloads / Lectures', 'downloads'),
@@ -243,9 +310,7 @@ function render() {
   $('folder').value = place;
   $('folder').title = place === 'picked' ? picked.path || picked.name : '';
   $('folder').disabled = busy;
-  const n = files().filter((i) => i.checked).length;
-  $('download').textContent = n ? `Download (${n})` : 'Download';
-  $('download').disabled = busy || !n;
+  sync();
   if (focused) $(focused)?.focus();
 }
 
@@ -253,7 +318,11 @@ $('close').onclick = () => page('close');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') page('close'); });
 $('refresh').onclick = scan;
 $('filter').oninput = render;
-$('all').onchange = (e) => { shownFiles().forEach((i) => { i.checked = e.target.checked; }); render(); };
+$('all').onchange = (e) => { shownFiles().forEach((i) => { i.checked = e.target.checked; }); sync(); };
+$('fold-all').onclick = () => {
+  const close = posts().some((p) => !closed.has(postKey(p)));
+  posts().forEach((p) => setClosed(postKey(p), close));
+};
 $('download').onclick = download;
 $('folder').onchange = async (e) => {
   if (e.target.value === 'choose') return choose();

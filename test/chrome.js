@@ -63,17 +63,36 @@ async function check(mode) {
     assert.equal((await browser.pages()).length, windows, 'nothing else may open');
     assert.equal(await page.$$eval('iframe', (f) => f.length), 0, 'the reading frames are gone');
     assert.equal(await text('#name'), 'DevOps: Theory 7-A');
-    const cards = await panel.$$eval('section', (all) => all.map((s) => [s.querySelector('b').textContent, s.querySelector('small').textContent, s.querySelectorAll('li').length]));
+    const cards = await panel.$$eval('section', (all) => all.map((s) => [s.querySelector('b').textContent, s.querySelector('small').firstChild.textContent, s.querySelectorAll('li').length]));
     assert.deepEqual(cards, [
       ['Dear students, the outline is attached.', 'A Teacher · Oct 24, 2026', 2],
       ['Lecture # 1', 'Posted Nov 15, 2026', 1], ['Lecture # 2', 'Posted Nov 15, 2026', 2], ['Slides deck', 'Posted Nov 15, 2026', 1],
       ['Locked', 'Posted Nov 15, 2026', 1], ['Old lecture', 'Posted Nov 15, 2026', 1],
     ]);
 
+    // Posts and sections fold away, are remembered, and open for a search.
+    const height = (selector) => panel.$eval(selector, (e) => Math.round(e.getBoundingClientRect().height));
+    const shut = (selector, yes) => panel.waitForFunction((s, y) => (document.querySelector(s).getBoundingClientRect().height < 1) === y, {}, selector, yes);
+    await panel.click('#p-classwork-0-fold');
+    await shut('section:has(#p-classwork-0) .fold', true);
+    await page.screenshot({ path: path.join(tmp, `${mode}-folded.png`) });
+    await panel.click('#fold-classwork');
+    await shut('[data-key=classwork]', true);
+    assert.ok(await height('[data-key=stream]') > 50, 'the other section stays open');
+    await panel.click('#fold-classwork');
+    await shut('[data-key=classwork]', false);
+    await panel.click('#fold-all');
+    await panel.waitForFunction(() => [...document.querySelectorAll('section .fold')].every((f) => f.getBoundingClientRect().height < 1));
+    assert.equal(await text('#fold-all'), 'Expand all');
+    assert.equal((await panel.evaluate(() => chrome.storage.local.get('closed:0/AAA')))['closed:0/AAA'].length, cards.length);
+
     await panel.type('#filter', 'lecture # 2'); // finds files by their post
+    await shut('section .fold', false);
     await panel.click('#all');
     assert.equal(await text('#download'), 'Download (2)');
     await panel.$eval('#filter', (e) => { e.value = ''; e.dispatchEvent(new Event('input')); });
+    await panel.click('#fold-all');
+    await new Promise((r) => setTimeout(r, 400));
     await page.screenshot({ path: path.join(tmp, `${mode}-list.png`) });
     await panel.click('#all');
     assert.equal(await text('#download'), 'Download (7)');

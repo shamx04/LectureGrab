@@ -11,14 +11,16 @@
   style.textContent = `
     button { position: fixed; right: 24px; bottom: 96px; z-index: 2147483646; width: 56px; height: 56px; padding: 0;
       border: 0; border-radius: 50%; background: #fff; cursor: pointer; display: grid; place-items: center;
-      box-shadow: 0 1px 3px #0000004d, 0 4px 8px 3px #00000026; transition: transform .15s; }
+      box-shadow: 0 2px 6px #1f3a6b26, 0 8px 24px #1f3a6b2e; transition: transform .25s cubic-bezier(.2, 0, 0, 1); }
     button:hover { transform: scale(1.06); }
     button:focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
     iframe { position: fixed; right: 92px; bottom: 24px; z-index: 2147483647; width: 420px; height: min(640px, calc(100vh - 96px));
-      border: 0; border-radius: 16px; background: #fff; color-scheme: light; box-shadow: 0 1px 3px #0000004d, 0 4px 8px 3px #00000026; }
-    iframe[hidden] { display: none; }
+      border: 0; border-radius: 28px; background: #fff; color-scheme: light; box-shadow: 0 2px 8px #1f3a6b1f, 0 16px 48px #1f3a6b38;
+      transform-origin: calc(100% + 40px) calc(100% - 100px); transition: opacity .2s, transform .28s cubic-bezier(.2, 0, 0, 1); }
+    @starting-style { iframe { opacity: 0; transform: scale(.9); } }
+    iframe[hidden] { display: block; visibility: hidden; opacity: 0; transform: scale(.9); transition: opacity .16s, transform .2s, visibility 0s .2s; }
     @media (max-width: 560px) { iframe { right: 8px; bottom: 164px; width: calc(100vw - 16px); height: calc(100vh - 180px); } }
-    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { button, iframe, iframe[hidden] { transition: none; } }
     @media print { button, iframe { display: none; } }`;
   const button = document.createElement('button');
   button.title = 'Download files from this class';
