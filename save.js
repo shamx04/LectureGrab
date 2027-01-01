@@ -1,5 +1,5 @@
-// Two ways to save: straight into a folder the person picked, or, where the browser has no
-// folder picker (Brave by default), through the browser's downloads into Downloads/<name>.
+// Two places to save: a folder the person picked, or, where the browser has no folder picker
+// (Firefox, and Brave by default), Downloads/<name>.
 import { safeName } from './links.js';
 
 export const canPick = 'showDirectoryPicker' in window;
@@ -48,6 +48,19 @@ export function nameFromHeader(header) {
     || header?.match(/filename\s*=\s*([^;]+)/i)?.[1].trim();
 }
 
+// ---------- Getting a file ----------
+
+async function get(item) {
+  const response = await fetch(item.download, { credentials: 'include' });
+  // When Google refuses a file it sends a web page instead. Don't save that as a lecture.
+  if ([401, 403, 404].includes(response.status) || response.headers.get('content-type')?.startsWith('text/html')) {
+    response.body?.cancel();
+    throw new Error('blocked');
+  }
+  if (!response.ok) throw new Error(`Google answered ${response.status}`);
+  return { response, name: safeFile(nameFromHeader(response.headers.get('content-disposition')) || item.name) };
+}
+
 // ---------- Into the picked folder ----------
 
 const taken = new Set(); // names being written right now, so parallel downloads can't collide
@@ -61,27 +74,21 @@ async function freeName(dir, key, name) {
     if (taken.has(id)) continue;
     taken.add(id);
     const exists = await dir.getFileHandle(tryName).then(() => true, (e) => e.name !== 'NotFoundError');
-    if (!exists) return { name: tryName, release: () => taken.delete(id) };
+    if (!exists) return { free: tryName, release: () => taken.delete(id) };
     taken.delete(id);
   }
 }
 
 export async function saveToFolder(item, folder, sub) {
-  const response = await fetch(item.download, { credentials: 'include' });
-  // When Google refuses a file it sends a web page instead. Don't save that as a lecture.
-  if ([401, 403, 404].includes(response.status) || response.headers.get('content-type')?.startsWith('text/html')) {
-    response.body?.cancel();
-    throw new Error('blocked');
-  }
-  if (!response.ok) throw new Error(`Google answered ${response.status}`);
+  const { response, name } = await get(item);
   const dir = sub ? await folder.getDirectoryHandle(sub, { create: true }) : folder;
-  const { name, release } = await freeName(dir, sub, safeFile(nameFromHeader(response.headers.get('content-disposition')) || item.name));
+  const { free, release } = await freeName(dir, sub, name);
   try {
-    const file = await dir.getFileHandle(name, { create: true });
+    const file = await dir.getFileHandle(free, { create: true });
     try {
       await response.body.pipeTo(await file.createWritable());
     } catch (e) {
-      await dir.removeEntry(name).catch(() => {}); // no half-written lectures
+      await dir.removeEntry(free).catch(() => {}); // no half-written lectures
       throw e;
     }
   } finally {
@@ -89,29 +96,21 @@ export async function saveToFolder(item, folder, sub) {
   }
 }
 
-// ---------- Through the browser's downloads ----------
+// ---------- Into Downloads ----------
 
-const paths = new Map();   // download url -> folder path
 const waiting = new Map(); // download id -> { resolve, reject }
-
-if (!canPick) {
-  // Keep the server's file name (it has the right extension) and add the folder.
-  chrome.downloads.onDeterminingFilename.addListener((d, suggest) => {
-    if (d.byExtensionId !== chrome.runtime.id || !paths.has(d.url)) return;
-    suggest({ filename: `${paths.get(d.url)}/${safeFile(d.filename)}`, conflictAction: 'uniquify' });
-  });
-  chrome.downloads.onChanged.addListener(({ id, state, error }) => {
-    const w = waiting.get(id);
-    if (!w || !state || state.current === 'in_progress') return;
-    state.current === 'complete' ? w.resolve() : w.reject(new Error(error?.current || 'stopped'));
-  });
-}
+chrome.downloads.onChanged.addListener(({ id, state, error }) => {
+  const w = waiting.get(id);
+  if (!w || !state || state.current === 'in_progress') return;
+  state.current === 'complete' ? w.resolve() : w.reject(new Error(error?.current || 'stopped'));
+});
 
 export async function saveToDownloads(item, folder, sub) {
-  paths.set(item.download, sub ? `${folder}/${sub}` : folder);
+  const { response, name } = await get(item);
+  const url = URL.createObjectURL(await response.blob());
   let id;
   try {
-    id = await chrome.downloads.download({ url: item.download, saveAs: false });
+    id = await chrome.downloads.download({ url, filename: [folder, sub, name].filter(Boolean).join('/'), conflictAction: 'uniquify', saveAs: false });
     await new Promise((resolve, reject) => {
       waiting.set(id, { resolve, reject });
       // It may have finished before we started listening.
@@ -120,13 +119,8 @@ export async function saveToDownloads(item, folder, sub) {
         if (d?.state === 'interrupted') reject(new Error(d.error));
       });
     });
-    const [d] = await chrome.downloads.search({ id });
-    if (d?.mime?.startsWith('text/html')) {
-      await chrome.downloads.removeFile(id).catch(() => {});
-      throw new Error('blocked');
-    }
   } finally {
     waiting.delete(id);
-    paths.delete(item.download);
+    URL.revokeObjectURL(url);
   }
 }

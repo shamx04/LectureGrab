@@ -3,7 +3,9 @@
   "name": "LectureGrab for Google Classroom",
   "version": "0.2.0",
   "description": "Pick lectures from all your Google Classroom classes and download them into one folder in one click.",
-  "minimum_chrome_version": "116",
+  "homepage_url": "https://shamx04.github.io/LectureGrab/",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "minimum_chrome_version": "121",
   "permissions": ["downloads", "storage", "scripting"],
   "host_permissions": [
     "https://classroom.google.com/*",
@@ -12,7 +14,14 @@
     "https://*.googleusercontent.com/*",
     "https://drive.usercontent.google.com/*"
   ],
-  "background": { "service_worker": "background.js" },
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
   "content_scripts": [{ "matches": ["https://classroom.google.com/*"], "js": ["ball.js"] }],
-  "action": { "default_title": "Open LectureGrab" }
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "lecturegrab@shamx04.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "action": { "default_title": "Open LectureGrab", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } }
 }

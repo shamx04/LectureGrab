@@ -31,7 +31,12 @@ async function loadPage(tabId, url) {
       chrome.tabs.onRemoved.removeListener(onRemove);
       error ? reject(error) : resolve();
     };
-    const onUpdate = (id, info) => { if (id === tabId && info.status === 'complete') finish(); };
+    let started = false; // skip the blank page's own "complete"
+    const onUpdate = (id, info) => {
+      if (id !== tabId) return;
+      if (info.status === 'loading') started = true;
+      if (info.status === 'complete' && started) finish();
+    };
     const onRemove = (id) => { if (id === tabId) finish(new Error('The scanning window was closed.')); };
     const timer = setTimeout(() => finish(new Error('Classroom took too long to load.')), 45000);
     chrome.tabs.onUpdated.addListener(onUpdate);
@@ -53,7 +58,14 @@ async function run(tabId, func) {
   return result;
 }
 
+// Firefox lets people withhold site access, and may not grant it on install.
+const sites = { origins: chrome.runtime.getManifest().host_permissions };
+let allowed = true;
+
 async function scan() {
+  if (!allowed && !(allowed = await chrome.permissions.request(sites))) {
+    return say('LectureGrab needs access to Classroom and Drive to find your lectures.');
+  }
   const account = $('account').value;
   const base = `https://classroom.google.com/u/${account}`;
   setBusy(true);
@@ -66,7 +78,7 @@ async function scan() {
   try {
     // A real window, because Chrome stops rendering background tabs and Classroom loads as it renders.
     win = await chrome.windows.create({ url: 'about:blank', type: 'popup', focused: true, width: 900, height: 800 });
-    const tabId = win.tabs[0].id;
+    const tabId = (win.tabs || await chrome.tabs.query({ windowId: win.id }))[0].id;
     await loadPage(tabId, `${base}/h`);
     const home = await run(tabId, readClasses);
     if (home.email) $('who').textContent = home.email;
@@ -272,5 +284,6 @@ async function start() {
 $('folder').hidden = $('choose').hidden = !canPick;
 $('sub').hidden = canPick;
 $('allow').hidden = canPick || !navigator.brave;
+allowed = await chrome.permissions.contains(sites);
 if (canPick) folder = await savedFolder();
 await start();

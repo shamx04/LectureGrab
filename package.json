@@ -1,6 +1,6 @@
 {
   "private": true,
   "type": "module",
-  "scripts": { "test": "node test/e2e.js" },
+  "scripts": { "test:chrome": "node test/chrome.js", "test:firefox": "node test/firefox.js" },
   "devDependencies": { "puppeteer": "^24.0.0" }
 }

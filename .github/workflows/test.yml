@@ -8,12 +8,46 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        browser: [chrome, firefox]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
-      - run: npm test
+      - name: Get Firefox
+        if: matrix.browser == 'firefox'
+        run: echo "BROWSER=$(npx puppeteer browsers install firefox@stable | tail -1 | cut -d' ' -f2-)" >> "$GITHUB_ENV"
+      - run: npm run test:${{ matrix.browser }}
+
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install twice, as an update would (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          scripts/package.sh
+          export LECTUREGRAB_URL="file://$PWD/dist/LectureGrab.tar.gz"
+          sh < install.sh && sh < install.sh
+          cmp manifest.json ~/LectureGrab/manifest.json && test -f ~/LectureGrab/icons/128.png
+      - name: Install twice, as an update would (Windows PowerShell)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory dist\LectureGrab | Out-Null
+          Copy-Item manifest.json, *.js, *.html, *.css, icons, LICENSE dist\LectureGrab -Recurse
+          Compress-Archive dist\LectureGrab dist\LectureGrab.zip
+          $env:LECTUREGRAB_URL = "$PWD\dist\LectureGrab.zip"
+          1..2 | ForEach-Object { Get-Content -Raw install.ps1 | Invoke-Expression }
+          if (-not (Test-Path ~\LectureGrab\icons\128.png)) { exit 1 }
