@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "LectureGrab for Google Classroom",
+  "version": "0.1.0",
+  "description": "Find new lectures in all your Google Classroom classes and download them into one folder per class.",
+  "minimum_chrome_version": "116",
+  "permissions": ["downloads", "storage", "scripting"],
+  "host_permissions": [
+    "https://classroom.google.com/*",
+    "https://drive.google.com/*",
+    "https://docs.google.com/*",
+    "https://drive.usercontent.google.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open LectureGrab" }
+}

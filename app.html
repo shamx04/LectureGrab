@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>LectureGrab</title>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>LectureGrab</h1>
+    <p id="who">Google Classroom</p>
+  </div>
+  <label>Google account
+    <select id="account">
+      <option value="0">1st signed in</option><option value="1">2nd</option><option value="2">3rd</option>
+      <option value="3">4th</option><option value="4">5th</option>
+    </select>
+  </label>
+  <button id="scan">Find lectures</button>
+</header>
+<p id="status" role="status">Press “Find lectures” to look through all your classes.</p>
+<progress id="progress" hidden></progress>
+<div id="tools" hidden>
+  <input id="filter" type="search" placeholder="Filter by name, e.g. lecture" aria-label="Filter by name">
+  <label><input id="old" type="checkbox"> Show already downloaded</label>
+  <button id="download" class="primary">Download</button>
+</div>
+<main id="list"></main>
+</body>
+</html>
