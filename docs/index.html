@@ -15,54 +15,64 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="board">
+<div class="sky" id="top">
   <nav class="wrap">
     <a class="brand" href="#top"><img src="logo.svg" width="38" height="38" alt="">LectureGrab</a>
     <a href="#how">How it works</a>
     <a href="https://github.com/shamx04/LectureGrab">GitHub</a>
   </nav>
-  <header class="wrap hero" id="top">
-    <div>
-      <h1>Download a whole class's lectures at once</h1>
-      <p>LectureGrab lists every file in your Google Classroom class, right on the page, and saves the ones you tick. Ready for studying, or for your AI.</p>
-      <p class="actions"><a class="button" href="#install">Get LectureGrab</a> <span class="chalk">free and open source</span></p>
-    </div>
-    <div class="demo" id="demo" data-step="0" role="img" aria-label="Animation: pressing the round LectureGrab button in Google Classroom opens a panel, three lectures are ticked, and they are saved into class folders.">
-      <div class="page">
-        <div class="tabs"><i></i><i></i><i></i><span>Classroom</span></div>
-        <div class="banner">DevOps Engineering</div>
-        <div class="post">Lecture 18 <small>Ansible installation</small></div>
-        <div class="post">Lecture 17 <small>Ansible introduction</small></div>
-        <div class="post">Lecture 16 <small>Docker Compose</small></div>
-        <div class="ball"><img src="logo.svg" alt=""></div>
-      </div>
-      <div class="window">
-        <b><img src="logo.svg" alt="">LectureGrab</b>
-        <div class="file"><i></i>Ansible installation.pptx</div>
-        <div class="file"><i></i>Ansible introduction.pptx</div>
-        <div class="file"><i></i>Docker Compose.pptx</div>
-        <div class="go"><span class="ready">Download 3 files</span><span class="saved">Saved 3 of 3</span></div>
-      </div>
-      <div class="fly"><i>PPTX</i><i>PPTX</i><i>PPTX</i></div>
-      <div class="folder"><svg viewBox="0 0 64 50" aria-hidden="true"><path d="M4 10a5 5 0 0 1 5-5h15l6 7h25a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#d99a0b"/><path d="M4 19h56v22a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#f5b921"/></svg>Lectures / DevOps</div>
-      <svg class="pointer" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2l14 11-6.5 1L16 21l-3 1.3-3.3-7L5 19z" fill="#111" stroke="#fff" stroke-width="1.5"/></svg>
-    </div>
+  <header class="wrap hero">
+    <h1>All your lectures, safe in one folder</h1>
+    <p>Open a class in Google Classroom, tick the files you want, and they're yours to keep. No more opening posts one by one.</p>
+    <p class="actions"><a class="button" href="#install">Get LectureGrab</a><span>Free, for Windows, Mac and Linux</span></p>
   </header>
+  <div class="scene">
+    <i class="sun"></i>
+    <svg class="cloud one" viewBox="0 -8 120 58" aria-hidden="true"><path d="M20 46a18 18 0 0 1 2-36 26 26 0 0 1 48 2 18 18 0 0 1 30 12 12 12 0 0 1 0 22z" fill="#fff"/></svg>
+    <svg class="cloud two" viewBox="0 -8 120 58" aria-hidden="true"><path d="M20 46a18 18 0 0 1 2-36 26 26 0 0 1 48 2 18 18 0 0 1 30 12 12 12 0 0 1 0 22z" fill="#fff"/></svg>
+    <div class="drift" aria-hidden="true"><i class="ppt">PPTX</i><i class="pdf">PDF</i><i class="doc">DOCX</i><i class="pdf">PDF</i><i class="ppt">PPTX</i><i class="doc">DOCX</i></div>
+    <svg class="hills" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+      <path class="far" d="M0 150C220 40 420 60 640 130S1120 210 1440 70V320H0z" fill="#a9dcbd"/>
+      <path class="mid" d="M0 210C260 110 520 250 800 190S1240 100 1440 180V320H0z" fill="#5fb886"/>
+      <path d="M0 270C320 190 620 300 900 250S1300 210 1440 260V320H0z" fill="#178a50"/>
+    </svg>
+    <div class="demo" id="demo" data-step="0" role="img" aria-label="Animation: pressing the round LectureGrab button in a Google Classroom class opens a panel on the page. Three lectures are ticked and saved into a folder.">
+      <div class="page">
+        <div class="top"><img src="logo.svg" alt="" hidden><span class="lines"></span>Classroom <em>› DevOps Engineering</em></div>
+        <div class="banner">DevOps Engineering</div>
+        <div class="post"><i></i>New material: Lecture 18</div>
+        <div class="post"><i></i>New material: Lecture 17</div>
+        <div class="post"><i></i>New material: Lecture 16</div>
+      </div>
+      <div class="panel">
+        <div class="head"><img src="logo.svg" alt=""><b>DevOps Engineering</b></div>
+        <div class="card"><b>Lecture 18</b><span class="file"><i></i>Ansible installation.pptx</span></div>
+        <div class="card"><b>Lecture 17</b><span class="file"><i></i>Ansible introduction.pptx</span></div>
+        <div class="card"><b>Lecture 16</b><span class="file"><i></i>Docker Compose.pptx</span></div>
+        <div class="foot"><span class="where">University / DevOps</span><span class="go"><span class="n">Download</span><span class="n">Download (1)</span><span class="n">Download (2)</span><span class="n">Download (3)</span><span class="n">Saved</span></span></div>
+      </div>
+      <div class="ball"><img src="logo.svg" alt=""></div>
+      <div class="fly"><i>PPTX</i><i>PPTX</i><i>PPTX</i></div>
+      <div class="folder"><svg viewBox="0 0 64 50" aria-hidden="true"><path d="M4 10a5 5 0 0 1 5-5h15l6 7h25a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#d99a0b"/><path d="M4 19h56v22a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#f5b921"/></svg><span>DevOps</span></div>
+      <svg class="pointer" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2l14 11-6.5 1L16 21l-3 1.3-3.3-7L5 19z" fill="#1f1f1f" stroke="#fff" stroke-width="1.5"/></svg>
+    </div>
+  </div>
 </div>
 
 <main>
 <section class="wrap" id="how">
-  <h2>Press, tick, download</h2>
+  <h2>Three small steps</h2>
   <ol class="how">
-    <li><div class="pic"><span class="round"><img src="logo.svg" alt=""></span></div><h3>Press the button in your class</h3><p>A panel opens on the page and lists the files from Stream and Classwork. No new tabs or windows.</p></li>
-    <li><div class="pic ticks"><span>Week 1 slides.pptx</span><span>Week 2 slides.pptx</span><span>Lab manual.pdf</span></div><h3>Tick what you need</h3><p>Every file sits under the post or announcement it came from. Search, or select a whole post at once.</p></li>
-    <li><div class="pic bars"><span></span><span></span><span></span></div><h3>Download</h3><p>Pick a folder next to the button and everything lands there, six files at a time. Google Docs and Slides arrive as PDFs.</p></li>
+    <li><div class="pic tap"><span class="round"><img src="logo.svg" alt=""></span></div><h3>Press the button in your class</h3><p>A panel opens right on the page, with every file from Stream and Classwork. No new tabs or windows.</p></li>
+    <li><div class="pic ticks"><span>Week 1 slides</span><span>Week 2 slides</span><span>Lab manual</span></div><h3>Tick what you need</h3><p>Each file sits under the post it came from, so you always know what it is. Search, or take a whole post at once.</p></li>
+    <li><div class="pic drop"><i></i><i></i><i></i><svg viewBox="0 0 64 50" aria-hidden="true"><path d="M4 19h56v22a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#f5b921"/></svg></div><h3>Save them together</h3><p>Choose a folder and everything lands there, six files at a time. Google Docs and Slides arrive as PDFs, ready for your notes or your AI.</p></li>
   </ol>
 </section>
 
-<section class="yellow" id="install">
+<section class="sand" id="install">
   <div class="wrap">
     <h2>Get LectureGrab</h2>
+    <p class="lead">Pick your browser and follow along.</p>
     <div class="pick" id="pick" role="group" aria-label="Your browser">
       <button data-b="chrome">Chrome</button><button data-b="brave">Brave</button><button data-b="edge">Edge</button><button data-b="chromium">Chromium, Opera, Vivaldi</button><button data-b="firefox">Firefox</button>
     </div>
@@ -100,17 +110,18 @@
 </section>
 
 <section class="wrap facts">
-  <h2>Good to know</h2>
-  <dl>
-    <div><dt>Is my account safe?</dt><dd>LectureGrab uses the Google login already in your browser. It never sees your password, and it talks only to Google. There is no LectureGrab server.</dd></div>
-    <div><dt>Where does it run?</dt><dd>Windows, macOS and Linux. Every change is tested on all three.</dd></div>
-    <div><dt>What can't it download?</dt><dd>Files your teacher has locked. YouTube videos, Drive folders and other links get an Open button instead.</dd></div>
-    <div><dt>Why isn't it one click?</dt><dd>Browsers only allow that from their own stores, and LectureGrab isn't in them yet.</dd></div>
-  </dl>
+  <h2>You might be wondering</h2>
+  <div class="qa">
+    <details open><summary>Is my account safe?</summary><p>Yes. LectureGrab uses the Google login already in your browser. It never sees your password, and it talks only to Google. There is no LectureGrab server.</p></details>
+    <details><summary>Does it work on my computer?</summary><p>It works on Windows, macOS and Linux, in Chrome, Edge, Brave, Opera, Vivaldi and Chromium. Firefox works for good on Arch Linux, and until you close it elsewhere.</p></details>
+    <details><summary>What can't it download?</summary><p>Files your teacher has locked. YouTube videos, Drive folders and other links get an Open button instead.</p></details>
+    <details><summary>Why isn't installing one click?</summary><p>Browsers only allow that from their own stores, and LectureGrab isn't in them yet.</p></details>
+    <details><summary>What does it cost?</summary><p>Nothing. It's open source, so anyone can use it, read the code or improve it.</p></details>
+  </div>
 </section>
 </main>
 
-<footer class="board">
+<footer>
   <div class="wrap">
     <a class="brand" href="#top"><img src="logo.svg" width="38" height="38" alt="">LectureGrab</a>
     <p>Free under the MIT license. Not made by or connected to Google.</p>

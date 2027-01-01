@@ -40,11 +40,40 @@
     setTimeout(() => { e.target.textContent = 'Copy'; }, 1800);
   });
 
+  // ---------- Motion ----------
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!calm) {
+    const arrive = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('here'); arrive.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('h2, .how li, .sand .card, .qa details').forEach((e) => {
+      if (e.getBoundingClientRect().top < innerHeight) return; // already in view: leave it alone
+      e.style.setProperty('--d', `${[...e.parentElement.children].indexOf(e) % 3 * 0.1}s`);
+      e.classList.add('soon');
+      arrive.observe(e);
+    });
+    $('#zip').addEventListener('click', (e) => { // a few pages fly off with the download
+      for (let i = 0; i < 9; i++) {
+        const paper = document.createElement('i');
+        paper.className = 'paper';
+        paper.style.left = `${e.clientX}px`;
+        paper.style.top = `${e.clientY}px`;
+        document.body.append(paper);
+        const x = (i - 4) * 34, turn = (i - 4) * 40;
+        paper.animate([
+          { transform: 'none', opacity: 1 },
+          { transform: `translate(${x}px, ${-130 - i % 3 * 40}px) rotate(${turn}deg)`, opacity: 1, offset: 0.45 },
+          { transform: `translate(${x * 1.5}px, 120px) rotate(${turn * 2}deg)`, opacity: 0 },
+        ], { duration: 1300, easing: 'ease-out' }).onfinish = () => paper.remove();
+      }
+    });
+  }
+
   // ---------- Demo ----------
   const demo = $('#demo');
   // [where the pointer goes, how long until it presses, the state after]
   const scene = [['', 900, 0], ['ball', 1000, 1], ['f1', 1000, 2], ['f2', 650, 3], ['f3', 650, 4], ['go', 900, 5], ['go', 1250, 6], ['', 2600, 6]];
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) demo.dataset.step = 6;
+  if (calm) demo.dataset.step = 6;
   else {
     let i = 0;
     const play = () => {
