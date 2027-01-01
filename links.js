@@ -31,5 +31,9 @@ export function parseLink(href, account = '0') {
   return { kind: 'link', id: href, url: href };
 }
 
-export const safeName = (s) =>
-  s.replace(/[\x00-\x1f<>:"/\\|?*~]+/g, '-').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 100) || 'Untitled';
+// A name that Windows, macOS and Linux all accept.
+export function safeName(s, max = 80) {
+  const name = [...s.replace(/[\x00-\x1f<>:"/\\|?*~]+/g, '-').replace(/\s+/g, ' ').replace(/^[. ]+/, '')]
+    .slice(0, max).join('').replace(/[. ]+$/, '');
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name) ? `_${name}` : name || 'Untitled';
+}

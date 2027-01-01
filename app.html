@@ -9,25 +9,40 @@
 </head>
 <body>
 <header>
-  <div>
-    <h1>LectureGrab</h1>
-    <p id="who">Google Classroom</p>
-  </div>
-  <label>Google account
-    <select id="account">
-      <option value="0">1st signed in</option><option value="1">2nd</option><option value="2">3rd</option>
-      <option value="3">4th</option><option value="4">5th</option>
+  <div class="bar">
+    <div class="grow">
+      <h1>LectureGrab</h1>
+      <p id="who">Google Classroom</p>
+    </div>
+    <select id="account" aria-label="Google account">
+      <option value="0">1st account</option><option value="1">2nd account</option><option value="2">3rd account</option>
+      <option value="3">4th account</option><option value="4">5th account</option>
     </select>
-  </label>
-  <button id="scan">Find lectures</button>
+    <button id="scan">Find lectures</button>
+  </div>
+  <p id="status" role="status">Press “Find lectures” to look through all your classes.</p>
+  <progress id="progress" hidden></progress>
+  <div id="tools" hidden>
+    <input id="filter" type="search" placeholder="Search files" aria-label="Search files">
+    <div class="bar">
+      <label class="grow"><input id="all" type="checkbox"> Select all</label>
+      <label><input id="old" type="checkbox"> Show downloaded</label>
+    </div>
+  </div>
 </header>
-<p id="status" role="status">Press “Find lectures” to look through all your classes.</p>
-<progress id="progress" hidden></progress>
-<div id="tools" hidden>
-  <input id="filter" type="search" placeholder="Filter by name, e.g. lecture" aria-label="Filter by name">
-  <label><input id="old" type="checkbox"> Show already downloaded</label>
-  <button id="download" class="primary">Download</button>
-</div>
 <main id="list"></main>
+<footer>
+  <div class="bar">
+    <div class="grow">
+      <span class="soft">Save to</span>
+      <strong id="folder" hidden></strong>
+      <span id="sub" hidden>Downloads / <input id="subfolder" aria-label="Folder inside Downloads" maxlength="80"></span>
+    </div>
+    <button id="choose" hidden>Choose folder</button>
+    <button id="allow" hidden>Use any folder</button>
+  </div>
+  <label><input id="split" type="checkbox"> Make a folder for each class</label>
+  <button id="download" class="primary">Download</button>
+</footer>
 </body>
 </html>
